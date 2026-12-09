@@ -104,6 +104,6 @@ jobs:
 
   never:
     runs-on: ubuntu-latest
-    if: ${{ github.ref == 'refs/heads/does-not-exist' && true }}
+    if: !cancelled()
     steps:
       - run: echo "I should not run"
