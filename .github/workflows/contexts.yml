@@ -75,6 +75,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: echo "tests passed"
+      - name: Never step
+        if: ${{ github.ref == 'refs/heads/does-not-exist' && true }}
+        run: echo "I should not run"
 
   notify:
     needs: [build, test]
