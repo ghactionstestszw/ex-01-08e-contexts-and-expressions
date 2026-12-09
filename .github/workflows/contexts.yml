@@ -98,3 +98,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: echo "runs only when build and test succeeded"
+
+  never:
+    runs-on: ubuntu-latest
+    if: ${{ github.ref == 'refs/heads/does-not-exist' }} && true
+    steps:
+      - run: echo "I should not run"
