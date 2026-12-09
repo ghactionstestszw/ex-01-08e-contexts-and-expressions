@@ -13,6 +13,9 @@ on:
 permissions:
   contents: read
 
+env:
+  RUNNER: ubuntu-latest
+
 jobs:
   dump:
     strategy:
@@ -58,7 +61,7 @@ jobs:
 
   build:
     needs: dump
-    runs-on: ubuntu-latest
+    runs-on: ${{ env.RUNNER }}
     steps:
       - name: Build (fails when fail-build is true)
         env:
