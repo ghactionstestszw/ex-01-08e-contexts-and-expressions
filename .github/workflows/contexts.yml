@@ -61,7 +61,7 @@ jobs:
 
   build:
     needs: dump
-    runs-on: ${{ env.RUNNER }}
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
     steps:
       - name: Build (fails when fail-build is true)
         env:
