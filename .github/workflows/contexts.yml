@@ -1,0 +1,97 @@
+name: contexts
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      fail-build:
+        description: Make the build job fail
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  dump:
+    strategy:
+      matrix:
+        os: [ubuntu-latest]
+        node: [22, 24]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Dump contexts
+        env:
+          GITHUB_CTX: ${{ toJSON(github) }}
+          JOB_CTX: ${{ toJSON(job) }}
+          RUNNER_CTX: ${{ toJSON(runner) }}
+          STRATEGY_CTX: ${{ toJSON(strategy) }}
+          MATRIX_CTX: ${{ toJSON(matrix) }}
+        run: |
+          for ctx in GITHUB_CTX JOB_CTX RUNNER_CTX STRATEGY_CTX MATRIX_CTX; do
+            echo "::group::$ctx"
+            printenv "$ctx"
+            echo "::endgroup::"
+          done
+
+      - name: Functions
+        env:
+          LABEL: ${{ format('{0}-node{1}-run{2}', runner.os, matrix.node, github.run_number) }}
+          PIPELINE: ${{ join(fromJSON('["lint","test","build"]'), ' -> ') }}
+          TARGET: ${{ case(github.ref_name == 'main', 'production', startsWith(github.ref_name, 'release/'), 'staging', 'development') }}
+          PKG_HASH: ${{ hashFiles('package.json') }}
+          NO_HASH: ${{ hashFiles('does-not-exist/**') }}
+        run: |
+          {
+            echo "### node ${{ matrix.node }}"
+            echo "| Expression | Value |"
+            echo "|---|---|"
+            echo "| format | $LABEL |"
+            echo "| join | $PIPELINE |"
+            echo "| case | $TARGET |"
+            echo "| hashFiles(package.json) | $PKG_HASH |"
+            echo "| hashFiles(no match) | '${NO_HASH}' |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: dump
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build (fails when fail-build is true)
+        env:
+          FAIL: ${{ inputs.fail-build }}
+        run: |
+          echo "fail-build=$FAIL"
+          [ "$FAIL" != "true" ]
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "tests passed"
+
+  notify:
+    needs: [build, test]
+    if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "::error title=Pipeline failed::At least one job failed"
+
+  report:
+    needs: [build, test]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Needs context
+        env:
+          NEEDS_CTX: ${{ toJSON(needs) }}
+        run: echo "$NEEDS_CTX"
+
+  report-default:
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "runs only when build and test succeeded"
